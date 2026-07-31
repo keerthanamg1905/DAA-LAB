@@ -1,0 +1,162 @@
+import heapq
+from itertools import permutations
+
+INF = float("inf")
+
+
+class TSPSolver:
+    def __init__(self, cost_matrix, city_names=None):
+        self.cost_matrix = cost_matrix
+        self.n = len(cost_matrix)
+        self.city_names = (
+            city_names if city_names else [f"City_{i}" for i in range(self.n)]
+        )
+        self.nodes_explored = 0
+
+    @staticmethod
+    def reduce_matrix(mat):
+        """Reduces rows and columns of a cost matrix and returns the reduction cost."""
+        n = len(mat)
+        reduced = [row[:] for row in mat]
+        reduction_cost = 0
+
+        # Row reduction
+        for i in range(n):
+            row_min = min(reduced[i])
+            if row_min not in (0, INF):
+                reduction_cost += row_min
+                reduced[i] = [
+                    val - row_min if val != INF else INF for val in reduced[i]
+                ]
+
+        # Column reduction
+        for j in range(n):
+            col_min = min(reduced[i][j] for i in range(n))
+            if col_min not in (0, INF):
+                reduction_cost += col_min
+                for i in range(n):
+                    if reduced[i][j] != INF:
+                        reduced[i][j] -= col_min
+
+        return reduced, reduction_cost
+
+    def solve_brute_force(self):
+        """Finds optimal tour using brute force (O(N!) complexity)."""
+        unvisited_cities = list(range(1, self.n))
+        best_cost = INF
+        best_tour = None
+
+        for perm in permutations(unvisited_cities):
+            tour = [0] + list(perm) + [0]
+            tour_cost = sum(
+                self.cost_matrix[tour[i]][tour[i + 1]] for i in range(self.n)
+            )
+
+            if tour_cost < best_cost:
+                best_cost = tour_cost
+                best_tour = tour
+
+        return best_tour, best_cost
+
+    def solve_branch_and_bound(self):
+        """Finds optimal tour using Branch and Bound with Reduced Matrix Cost lower bounds."""
+        initial_mat, initial_cost = self.reduce_matrix(self.cost_matrix)
+
+        # Min-Heap Priority Queue storing: (lower_bound, current_level, path, matrix)
+        pq = [(initial_cost, 0, [0], initial_mat)]
+        self.nodes_explored = 0
+
+        best_cost = INF
+        best_tour = []
+
+        while pq:
+            bound, level, path, mat = heapq.heappop(pq)
+            self.nodes_explored += 1
+
+            if bound >= best_cost:
+                continue
+
+            u = path[-1]
+
+            if level == self.n - 1:
+                # Complete the cycle back to start
+                total_cost = bound + mat[u][0]
+                if total_cost < best_cost:
+                    best_cost = total_cost
+                    best_tour = path + [0]
+                continue
+
+            for v in range(self.n):
+                if v not in path and mat[u][v] != INF:
+                    # Create child state matrix
+                    child_mat = [row[:] for row in mat]
+
+                    # Infinite out row u, col v, and reverse arc (v -> 0)
+                    for k in range(self.n):
+                        child_mat[u][k] = INF
+                        child_mat[k][v] = INF
+                    child_mat[v][0] = INF
+
+                    red_mat, red_cost = self.reduce_matrix(child_mat)
+                    child_bound = bound + mat[u][v] + red_cost
+
+                    if child_bound < best_cost:
+                        heapq.heappush(
+                            pq, (child_bound, level + 1, path + [v], red_mat)
+                        )
+
+        return best_tour, best_cost
+
+    def print_cost_matrix(self):
+        """Displays formatted cost matrix."""
+        print("--- Cost Matrix ---")
+        header = f"{'':>6}" + "".join(f"{c:>7}" for c in self.city_names)
+        print(header)
+        for i, row in enumerate(self.cost_matrix):
+            row_str = f"{self.city_names[i]:>6}"
+            for val in row:
+                formatted_val = "INF" if val == INF else str(val)
+                row_str += f"{formatted_val:>7}"
+            print(row_str)
+        print()
+
+    def print_tour_summary(self, tour, cost):
+        """Prints formatted tour path and step-by-step cost breakdown."""
+        formatted_path = " -> ".join(self.city_names[i] for i in tour)
+        print(f"Optimal Tour Path : {formatted_path}")
+        print(f"Minimum Tour Cost : {cost}")
+        print("\nLeg Breakdown:")
+        for i in range(self.n):
+            u, v = tour[i], tour[i + 1]
+            leg_cost = self.cost_matrix[u][v]
+            print(
+                f"  {self.city_names[u]} -> {self.city_names[v]}: Cost = {leg_cost}"
+            )
+
+
+# --- Execution ---
+if __name__ == "__main__":
+    cost = [
+        [INF, 10, 8, 9, 7],
+        [10, INF, 10, 5, 6],
+        [8, 10, INF, 8, 9],
+        [9, 5, 8, INF, 6],
+        [7, 6, 9, 6, INF],
+    ]
+    city_labels = ["A", "B", "C", "D", "E"]
+
+    solver = TSPSolver(cost, city_labels)
+    solver.print_cost_matrix()
+
+    # Solve using Branch and Bound
+    bb_tour, bb_cost = solver.solve_branch_and_bound()
+    print("=== Branch and Bound Solution ===")
+    print(f"Nodes Explored in Search Tree: {solver.nodes_explored}")
+    solver.print_tour_summary(bb_tour, bb_cost)
+
+    print("\n" + "=" * 40 + "\n")
+
+    # Verify using Brute Force
+    bf_tour, bf_cost = solver.solve_brute_force()
+    print("=== Brute Force Verification ===")
+    solver.print_tour_summary(bf_tour, bf_cost)
