@@ -1,0 +1,90 @@
+class MatrixChainMultiplication:
+    def __init__(self, dimensions):
+        """
+        dimensions: list of matrix dimensions where Matrix i has size dims[i-1] x dims[i]
+        """
+        self.dims = dimensions
+        self.n = len(dimensions) - 1
+        self.cost_table = [[0] * (self.n + 1) for _ in range(self.n + 1)]
+        self.split_table = [[0] * (self.n + 1) for _ in range(self.n + 1)]
+
+    def solve(self):
+        """Computes the minimum multiplication costs and split points using DP."""
+        # chain_len is the length of the matrix chain being evaluated
+        for chain_len in range(2, self.n + 1):
+            for i in range(1, self.n - chain_len + 2):
+                j = i + chain_len - 1
+                self.cost_table[i][j] = float('inf')
+                
+                for k in range(i, j):
+                    # Cost = cost(left chain) + cost(right chain) + cost of multiplying the result
+                    scalar_multiplications = (
+                        self.cost_table[i][k]
+                        + self.cost_table[k + 1][j]
+                        + self.dims[i - 1] * self.dims[k] * self.dims[j]
+                    )
+                    
+                    if scalar_multiplications < self.cost_table[i][j]:
+                        self.cost_table[i][j] = scalar_multiplications
+                        self.split_table[i][j] = k
+                        
+        return self.cost_table[1][self.n]
+
+    def get_optimal_parenthesization(self, i=1, j=None):
+        """Recursively constructs the parenthesized matrix expression string."""
+        if j is None:
+            j = self.n
+            
+        if i == j:
+            return f"A{i}"
+            
+        split_point = self.split_table[i][j]
+        left_part = self.get_optimal_parenthesization(i, split_point)
+        right_part = self.get_optimal_parenthesization(split_point + 1, j)
+        
+        return f"({left_part} x {right_part})"
+
+    def display_matrix_info(self):
+        """Prints the matrix dimensions, DP cost table, and optimal splits."""
+        print("--- Matrix Dimensions ---")
+        for i in range(1, self.n + 1):
+            print(f"  A{i}: {self.dims[i-1]} x {self.dims[i]}")
+        print()
+
+        print("--- DP Cost Table (m[i][j]) ---")
+        header = f"{'':>6}" + "".join([f"A{j:>8}" for j in range(1, self.n + 1)])
+        print(header)
+        for i in range(1, self.n + 1):
+            row_str = f"A{i:<5}"
+            for j in range(1, self.n + 1):
+                if j < i:
+                    row_str += f"{'--':>9}"
+                else:
+                    row_str += f"{self.cost_table[i][j]:>9}"
+            print(row_str)
+        print()
+
+        print("--- DP Split Table (s[i][j]) ---")
+        print(header)
+        for i in range(1, self.n + 1):
+            row_str = f"A{i:<5}"
+            for j in range(1, self.n + 1):
+                if j <= i:
+                    row_str += f"{'--':>9}"
+                else:
+                    row_str += f"{self.split_table[i][j]:>9}"
+            print(row_str)
+        print()
+
+
+# --- Execution ---
+if __name__ == "__main__":
+    # Example dimensions: A1(10x30), A2(30x5), A3(5x60), A4(60x10)
+    dimensions = [10, 30, 5, 60, 10]
+    
+    mcm = MatrixChainMultiplication(dimensions)
+    min_cost = mcm.solve()
+    
+    mcm.display_matrix_info()
+    print(f"Minimum Scalar Multiplications Required: {min_cost}")
+    print(f"Optimal Parenthesization: {mcm.get_optimal_parenthesization()}")
