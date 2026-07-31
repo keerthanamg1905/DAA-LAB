@@ -1,0 +1,135 @@
+import random
+import time
+import sys
+
+# Increase recursion depth for worst-case deterministic quicksort runs
+sys.setrecursionlimit(20000)
+
+
+class QuickSortBenchmark:
+    def __init__(self):
+        self.comparisons = 0
+
+    def partition(self, arr, low, high):
+        pivot = arr[high]
+        i = low - 1
+        for j in range(low, high):
+            self.comparisons += 1
+            if arr[j] <= pivot:
+                i += 1
+                arr[i], arr[j] = arr[j], arr[i]
+        arr[i + 1], arr[high] = arr[high], arr[i + 1]
+        return i + 1
+
+    def deterministic_quicksort(self, arr, low, high):
+        if low < high:
+            pi = self.partition(arr, low, high)
+            self.deterministic_quicksort(arr, low, pi - 1)
+            self.deterministic_quicksort(arr, pi + 1, high)
+
+    def randomized_quicksort(self, arr, low, high):
+        if low < high:
+            rand_idx = random.randint(low, high)
+            arr[rand_idx], arr[high] = arr[high], arr[rand_idx]
+            pi = self.partition(arr, low, high)
+            self.randomized_quicksort(arr, low, pi - 1)
+            self.randomized_quicksort(arr, pi + 1, high)
+
+    def run_test(self, sort_fn, arr):
+        self.comparisons = 0
+        arr_copy = arr[:]
+        start_time = time.perf_counter()
+        sort_fn(arr_copy, 0, len(arr_copy) - 1)
+        elapsed_ms = (time.perf_counter() - start_time) * 1000
+        return self.comparisons, elapsed_ms
+
+
+def generate_dataset(n=5000):
+    test_cases = {
+        "Random": [random.randint(1, 100000) for _ in range(n)],
+        "Sorted": list(range(n)),
+        "Reverse": list(range(n, 0, -1)),
+        "Nearly Sorted": list(range(n)),
+    }
+    # Introduce small perturbations to 'Nearly Sorted'
+    ns = test_cases["Nearly Sorted"]
+    for _ in range(n // 20):
+        i, j = random.randint(0, n - 1), random.randint(0, n - 1)
+        ns[i], ns[j] = ns[j], ns[i]
+
+    return test_cases
+
+
+def plot_graphical_results(results):
+    """Plots a compact side-by-side comparison using Matplotlib."""
+    try:
+        import matplotlib.pyplot as plt
+
+        cases = list(results.keys())
+        dqs_comps = [results[c]["d_comps"] for c in cases]
+        rqs_comps = [results[c]["r_comps"] for c in cases]
+        dqs_times = [results[c]["d_time"] for c in cases]
+        rqs_times = [results[c]["r_time"] for c in cases]
+
+        x = list(range(len(cases)))
+        width = 0.35
+
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))
+
+        # Comparisons Chart
+        ax1.bar([i - width / 2 for i in x], dqs_comps, width, label="DQS", color="#e74c3c")
+        ax1.bar([i + width / 2 for i in x], rqs_comps, width, label="RQS", color="#2ecc71")
+        ax1.set_ylabel("Comparisons")
+        ax1.set_title("Total Key Comparisons")
+        ax1.set_xticks(x)
+        ax1.set_xticklabels(cases, rotation=15, fontsize=9)
+        ax1.legend()
+        ax1.grid(axis="y", linestyle="--", alpha=0.5)
+
+        # Execution Time Chart
+        ax2.bar([i - width / 2 for i in x], dqs_times, width, label="DQS", color="#e74c3c")
+        ax2.bar([i + width / 2 for i in x], rqs_times, width, label="RQS", color="#2ecc71")
+        ax2.set_ylabel("Time (ms)")
+        ax2.set_title("Execution Time (ms)")
+        ax2.set_xticks(x)
+        ax2.set_xticklabels(cases, rotation=15, fontsize=9)
+        ax2.legend()
+        ax2.grid(axis="y", linestyle="--", alpha=0.5)
+
+        plt.tight_layout()
+        plt.show()
+    except ImportError:
+        print("\nNote: matplotlib not installed. Displaying CLI results only.")
+
+
+# --- Execution ---
+if __name__ == "__main__":
+    n_elements = 5000
+    benchmark = QuickSortBenchmark()
+    test_cases = generate_dataset(n_elements)
+    results = {}
+
+    print(
+        f"{'Input Type':<16} {'DQS Comps':>12} {'DQS Time(ms)':>14} "
+        f"{'RQS Comps':>12} {'RQS Time(ms)':>14}"
+    )
+    print("-" * 70)
+
+    for case_name, data in test_cases.items():
+        d_comps, d_time = benchmark.run_test(benchmark.deterministic_quicksort, data)
+        r_comps, r_time = benchmark.run_test(benchmark.randomized_quicksort, data)
+
+        results[case_name] = {
+            "d_comps": d_comps,
+            "d_time": d_time,
+            "r_comps": r_comps,
+            "r_time": r_time,
+        }
+
+        print(
+            f"{case_name:<16} {d_comps:>12} {d_time:>14.2f} "
+            f"{r_comps:>12} {r_time:>14.2f}"
+        )
+
+    # Display graphical output plot
+    plot_graphical_results(results)
