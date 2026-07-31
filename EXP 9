@@ -1,0 +1,145 @@
+import math
+
+
+class Bin:
+    """Represents an individual bin tracking its capacity and packed items."""
+    def __init__(self, capacity=1.0):
+        self.capacity = capacity
+        self.remaining_space = capacity
+        self.items = []
+
+    def can_fit(self, item_size):
+        return self.remaining_space >= item_size - 1e-9  # Handle floating-point accuracy
+
+    def add_item(self, item_size):
+        if self.can_fit(item_size):
+            self.items.append(item_size)
+            self.remaining_space -= item_size
+            return True
+        return False
+
+    @property
+    def used_space(self):
+        return sum(self.items)
+
+
+class BinPackingSolver:
+    def __init__(self, items, capacity=1.0):
+        self.items = items
+        self.capacity = capacity
+
+    def calculate_lower_bound(self):
+        """Calculates theoretical minimum number of bins required."""
+        return math.ceil(sum(self.items) / self.capacity)
+
+    def first_fit(self, items_to_pack=None):
+        items = self.items if items_to_pack is None else items_to_pack
+        bins = []
+        for item in items:
+            placed = False
+            for b in bins:
+                if b.add_item(item):
+                    placed = True
+                    break
+            if not placed:
+                new_bin = Bin(self.capacity)
+                new_bin.add_item(item)
+                bins.append(new_bin)
+        return bins
+
+    def first_fit_decreasing(self):
+        sorted_items = sorted(self.items, reverse=True)
+        return self.first_fit(sorted_items)
+
+    def best_fit_decreasing(self):
+        sorted_items = sorted(self.items, reverse=True)
+        bins = []
+        for item in sorted_items:
+            best_bin = None
+            min_space_left = float('inf')
+            
+            for b in bins:
+                if b.can_fit(item):
+                    space_left = b.remaining_space - item
+                    if space_left < min_space_left:
+                        min_space_left = space_left
+                        best_bin = b
+                        
+            if best_bin:
+                best_bin.add_item(item)
+            else:
+                new_bin = Bin(self.capacity)
+                new_bin.add_item(item)
+                bins.append(new_bin)
+                
+        return bins
+
+    def worst_fit_decreasing(self):
+        """Additional heuristic: Places item in the bin with the MOST remaining space."""
+        sorted_items = sorted(self.items, reverse=True)
+        bins = []
+        for item in sorted_items:
+            worst_bin = None
+            max_space_left = -1
+            
+            for b in bins:
+                if b.can_fit(item):
+                    if b.remaining_space > max_space_left:
+                        max_space_left = b.remaining_space
+                        worst_bin = b
+                        
+            if worst_bin:
+                worst_bin.add_item(item)
+            else:
+                new_bin = Bin(self.capacity)
+                new_bin.add_item(item)
+                bins.append(new_bin)
+                
+        return bins
+
+    def display_results(self, strategy_name, bins):
+        print(f"\n--- {strategy_name} ({len(bins)} Bins Used) ---")
+        for idx, b in enumerate(bins, start=1):
+            items_str = ", ".join(f"{x:.1f}" for x in b.items)
+            used = b.used_space
+            bar_len = int(round(used * 20))
+            visual_bar = "#" * bar_len
+            print(
+                f" Bin {idx:2d}: [{items_str:<18}] | Used: {used:4.1f}/{self.capacity:.1f} "
+                f"[{visual_bar:<20}]"
+            )
+
+
+# --- Execution ---
+if __name__ == "__main__":
+    items = [0.5, 0.7, 0.3, 0.9, 0.2, 0.6, 0.8, 0.4, 0.1, 0.5]
+    bin_capacity = 1.0
+
+    solver = BinPackingSolver(items, capacity=bin_capacity)
+    lower_bound = solver.calculate_lower_bound()
+
+    print("=== BIN PACKING APPROXIMATION ALGORITHMS ===")
+    print(f"Item Sizes : {items}")
+    print(f"Bin Capacity: {bin_capacity}")
+    print(f"Total Weight: {sum(items):.2f}")
+    print(f"Theoretical Lower Bound: {lower_bound} bins")
+
+    # Run packing strategies
+    ff_bins = solver.first_fit()
+    ffd_bins = solver.first_fit_decreasing()
+    bfd_bins = solver.best_fit_decreasing()
+    wfd_bins = solver.worst_fit_decreasing()
+
+    solver.display_results("First Fit (FF)", ff_bins)
+    solver.display_results("First Fit Decreasing (FFD)", ffd_bins)
+    solver.display_results("Best Fit Decreasing (BFD)", bfd_bins)
+    solver.display_results("Worst Fit Decreasing (WFD)", wfd_bins)
+
+    print("\n" + "=" * 50)
+    print("SUMMARY COMPARISON")
+    print("=" * 50)
+    print(f"Lower Bound : {lower_bound} bins")
+    print(f"First Fit   : {len(ff_bins)} bins")
+    print(f"FFD         : {len(ffd_bins)} bins")
+    print(f"BFD         : {len(bfd_bins)} bins")
+    print(f"WFD         : {len(wfd_bins)} bins")
