@@ -1,0 +1,81 @@
+class NQueensSolver:
+    def __init__(self, size):
+        self.size = size
+        self.solutions = []
+        self.backtracks = 0
+        self.nodes_explored = 0
+
+    def is_safe(self, row, col, cols, main_diag, anti_diag):
+        """O(1) safety check using sets instead of O(N) linear iteration."""
+        return (
+            col not in cols
+            and (row - col) not in main_diag
+            and (row + col) not in anti_diag
+        )
+
+    def solve(self):
+        """Solves the N-Queens problem using backtracking with state tracking."""
+        board = [-1] * self.size
+        cols = set()
+        main_diag = set()   # Stores (row - col)
+        anti_diag = set()   # Stores (row + col)
+
+        def backtrack(row):
+            self.nodes_explored += 1
+            
+            if row == self.size:
+                self.solutions.append(board[:])
+                return
+
+            for col in range(self.size):
+                if self.is_safe(row, col, cols, main_diag, anti_diag):
+                    # Place Queen & update lookup structures
+                    board[row] = col
+                    cols.add(col)
+                    main_diag.add(row - col)
+                    anti_diag.add(row + col)
+
+                    backtrack(row + 1)
+
+                    # Backtrack / Revert state
+                    cols.remove(col)
+                    main_diag.remove(row - col)
+                    anti_diag.remove(row + col)
+                    board[row] = -1
+                    self.backtracks += 1
+
+        backtrack(0)
+        return self.solutions
+
+    def print_board(self, solution):
+        """Prints a ASCII representation of the chessboard solution."""
+        divider = "+" + "---+" * self.size
+        print(divider)
+        for col_pos in solution:
+            row_str = "| " + " | ".join("Q" if i == col_pos else "." for i in range(self.size)) + " |"
+            print(row_str)
+            print(divider)
+
+
+def run_experiment():
+    test_sizes = [4, 6, 8]
+
+    for n in test_sizes:
+        solver = NQueensSolver(n)
+        solutions = solver.solve()
+        
+        print(
+            f"N={n:2d} | Solutions: {len(solutions):<4d} | "
+            f"Backtracks: {solver.backtracks:<5d} | Nodes Explored: {solver.nodes_explored}"
+        )
+
+        if n == 4:
+            print(f"\n--- Solutions Detail for {n}-Queens ---")
+            for idx, sol in enumerate(solutions, start=1):
+                print(f"\nSolution {idx}: Placement Array = {sol}")
+                solver.print_board(sol)
+            print()
+
+
+if __name__ == "__main__":
+    run_experiment()
